@@ -1,16 +1,23 @@
-
 #include <iostream>
 #include <string>
 #include <sstream>
 #include <iomanip>
 #include <limits>
 #include <climits>
+#include <fstream>
+#include <cstdlib>
 using namespace std;
 string numberToString(int number) {
     stringstream ss;
     ss << number;
     return ss.str();
 }
+
+// Smart Rental Car Management System
+// Data Structures: Linked List, Stack, Queue, BST, Min Heap and Graph
+// File Handling: cars.txt, customers.txt, transactions.txt,
+//                bookings.txt and maintenance.txt
+// Data is loaded at startup and saved after every menu operation.
 
 // ================= BRANCH INFORMATION =================
 
@@ -99,6 +106,51 @@ public:
         }
     }
 
+    Car* getHead() {
+        return head;
+    }
+
+    void saveToFile() {
+        ofstream out("cars.txt");
+        Car* temp = head;
+
+        while (temp != NULL) {
+            out << temp->id << "|" << temp->model << "|"
+                << temp->pricePerDay << "|" << temp->branch << "|"
+                << temp->available << endl;
+            temp = temp->next;
+        }
+        out.close();
+    }
+
+    void loadFromFile() {
+        ifstream in("cars.txt");
+        string line;
+
+        while (getline(in, line)) {
+            stringstream ss(line);
+            string idText, model, priceText, branchText, availableText;
+
+            getline(ss, idText, '|');
+            getline(ss, model, '|');
+            getline(ss, priceText, '|');
+            getline(ss, branchText, '|');
+            getline(ss, availableText, '|');
+
+            int id = atoi(idText.c_str());
+            double price = atof(priceText.c_str());
+            int branch = atoi(branchText.c_str());
+            int available = atoi(availableText.c_str());
+
+            if (branch >= 0 && branch < BRANCH_COUNT &&
+                add(id, model, price, branch)) {
+                Car* car = find(id);
+                car->available = (available != 0);
+            }
+        }
+        in.close();
+    }
+
     ~CarList() {
         while (head != NULL) {
             Car* temp = head;
@@ -181,6 +233,37 @@ public:
         }
     }
 
+    void saveToFile() {
+        ofstream out("customers.txt");
+        Customer* temp = head;
+
+        while (temp != NULL) {
+            out << temp->id << "|" << temp->name << "|"
+                << temp->phone << endl;
+            temp = temp->next;
+        }
+        out.close();
+    }
+
+    void loadFromFile() {
+        ifstream in("customers.txt");
+        string line;
+
+        while (getline(in, line)) {
+            stringstream ss(line);
+            string idText, name, phone;
+
+            getline(ss, idText, '|');
+            getline(ss, name, '|');
+            getline(ss, phone, '|');
+
+            int id = atoi(idText.c_str());
+            if (id > 0)
+                add(id, name, phone);
+        }
+        in.close();
+    }
+
     ~CustomerList() {
         while (head != NULL) {
             Customer* temp = head;
@@ -222,6 +305,27 @@ public:
         for (int i = top; i >= 0; i--) {
             cout << data[i] << endl;
         }
+    }
+
+    void saveToFile() {
+        ofstream out("transactions.txt");
+
+        // Save oldest to newest so the stack order is restored on loading.
+        for (int i = 0; i <= top; i++) {
+            out << data[i] << endl;
+        }
+        out.close();
+    }
+
+    void loadFromFile() {
+        ifstream in("transactions.txt");
+        string line;
+
+        while (getline(in, line)) {
+            if (top < 99)
+                push(line);
+        }
+        in.close();
     }
 };
 
@@ -290,6 +394,41 @@ public:
             cout << "\nDays: " << data[index].days;
             cout << "\n----------------------------\n";
         }
+    }
+
+    void saveToFile() {
+        ofstream out("bookings.txt");
+
+        for (int i = 0; i < count; i++) {
+            int index = (front + i) % 100;
+            out << data[index].customerId << "|"
+                << data[index].carId << "|"
+                << data[index].days << endl;
+        }
+        out.close();
+    }
+
+    void loadFromFile() {
+        ifstream in("bookings.txt");
+        string line;
+
+        while (getline(in, line)) {
+            stringstream ss(line);
+            string customerText, carText, daysText;
+
+            getline(ss, customerText, '|');
+            getline(ss, carText, '|');
+            getline(ss, daysText, '|');
+
+            Booking b;
+            b.customerId = atoi(customerText.c_str());
+            b.carId = atoi(carText.c_str());
+            b.days = atoi(daysText.c_str());
+
+            if (b.customerId > 0 && b.carId > 0 && b.days > 0)
+                enqueue(b);
+        }
+        in.close();
     }
 };
 
@@ -494,6 +633,39 @@ public:
             cout << "\n----------------------------\n";
         }
     }
+
+    void saveToFile() {
+        ofstream out("maintenance.txt");
+
+        for (int i = 0; i < size; i++) {
+            out << heap[i].carId << "|" << heap[i].priority
+                << "|" << heap[i].problem << endl;
+        }
+        out.close();
+    }
+
+    void loadFromFile() {
+        ifstream in("maintenance.txt");
+        string line;
+
+        while (getline(in, line)) {
+            stringstream ss(line);
+            string carText, priorityText, problem;
+
+            getline(ss, carText, '|');
+            getline(ss, priorityText, '|');
+            getline(ss, problem, '|');
+
+            Maintenance m;
+            m.carId = atoi(carText.c_str());
+            m.priority = atoi(priorityText.c_str());
+            m.problem = problem;
+
+            if (m.carId > 0 && m.priority >= 1 && m.priority <= 3)
+                insert(m);
+        }
+        in.close();
+    }
 };
 
 // ================= GRAPH: BRANCH ROUTES =================
@@ -650,6 +822,18 @@ public:
     }
 };
 
+// ================= FILE HANDLING =================
+
+void saveAllData(CarList &cars, CustomerList &customers,
+                 TransactionStack &transactions, BookingQueue &bookings,
+                 MaintenanceHeap &maintenance) {
+    cars.saveToFile();
+    customers.saveToFile();
+    transactions.saveToFile();
+    bookings.saveToFile();
+    maintenance.saveToFile();
+}
+
 // ================= INPUT FUNCTIONS =================
 
 int getInt(string message) {
@@ -711,6 +895,22 @@ int main() {
     MaintenanceHeap maintenance;
 
     BranchGraph graph;
+
+    // Load previously saved records when the program starts.
+    cars.loadFromFile();
+    customers.loadFromFile();
+    transactions.loadFromFile();
+    bookings.loadFromFile();
+    maintenance.loadFromFile();
+
+    // Rebuild the BST using the cars loaded from the file.
+    Car* loadedCar = cars.getHead();
+    while (loadedCar != NULL) {
+        carTree.insert(loadedCar);
+        loadedCar = loadedCar->next;
+    }
+
+    cout << "\nSaved project data loaded successfully.\n";
 
     int choice;
 
@@ -1056,8 +1256,10 @@ int main() {
             cout << "\nInvalid choice. Try again.\n";
         }
 
+        // Save all records after every menu operation.
+        saveAllData(cars, customers, transactions, bookings, maintenance);
+
     } while (choice != 0);
 
     return 0;
 }
-
